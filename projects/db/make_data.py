@@ -180,9 +180,11 @@ option_catalog = [
     ("Extra Shot", 0.75, 0.25),
     ("Oat Milk", 0.60, 0.20),
     ("Almond Milk", 0.60, 0.20),
+    ("Soy Milk", 0.60, 0.20),
     ("Vanilla Syrup", 0.50, 0.10),
     ("Caramel Syrup", 0.50, 0.10),
     ("Whipped Cream", 0.50, 0.15),
+    ("Extra Foam", 0.00, 0.00),
     ("Decaf", 0.00, 0.00),
     ("Extra Hot", 0.00, 0.00),
 ]
@@ -211,6 +213,11 @@ payment_methods = ["cash", "card", "app", "points"]
 available_member_ids = [
     m["member_id"] for m in members if m["member_id"] not in members_never_order
 ]
+# a quick lookup from member_id to join_date, so we can check, order by
+# order, whether that member had already joined on the day of the order
+join_date_by_member = {}
+for m in members:
+    join_date_by_member[m["member_id"]] = date.fromisoformat(m["join_date"])
 orderable_products = [
     p for p in products if p["product_id"] not in products_never_ordered
 ]
@@ -231,8 +238,14 @@ for order_num in range(NUM_ORDERS):
 
     # about 55% of orders are placed by a member; the rest are guest orders
     # with no member attached, which the scenario allows
-    if random.random() < 0.55:
-        member_id = random.choice(available_member_ids)
+    order_day = order_datetime.date()
+    eligible_members = []
+    for member_id in available_member_ids:
+        if join_date_by_member[member_id] <= order_day:
+            eligible_members.append(member_id)
+
+    if random.random() < 0.55 and eligible_members:
+        member_id = random.choice(eligible_members)
     else:
         member_id = ""
 
