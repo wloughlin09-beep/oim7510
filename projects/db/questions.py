@@ -44,6 +44,8 @@ def _(mo):
     ## Reading It Back
 
     **The question:** Every order's payments checked against its total, and a list of the orders where they do not match.
+
+    **My prediction I think Joining the tables orders order_lines and payments before they are grouped will produce around 3,250 rows. Because if we look at the total rows between order_lines (2495) and the rows in payments (1262) I would expect each order line to match with each payment and then be grouped out by order number. So with 1000 orders to estimate I reduce the numbers by the order estimate (1000) (2.5x1.3) = 3.25 so around 3200 rows total.
     """)
     return
 
