@@ -339,6 +339,124 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ##Question 5
+
+    Do we have any members who have never palced an order?
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    members_never_ordered = ask("""
+        SELECT m.member_id, m.first_name, m.join_date
+        FROM members m
+        WHERE m.member_id NOT IN (
+            SELECT member_id FROM orders WHERE member_id IS NOT NULL
+        )
+        ORDER BY m.join_date
+    """)
+    members_never_ordered
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Yes there are 6 members who have joined over the year who have never placed an order. The business should follow up via email to encourage them to make a purchase, potentially with a discount.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ##Question 6
+
+    What percentage of orders each month were paid for with points?
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    points_share_by_month = ask("""
+        WITH order_months AS (
+            SELECT
+                order_id,
+                DATE_TRUNC('month', order_datetime) AS order_month
+            FROM orders
+        ),
+        points_orders AS (
+            SELECT DISTINCT order_id
+            FROM payments
+            WHERE method = 'points'
+        )
+        SELECT
+            om.order_month,
+            COUNT(*) AS total_orders,
+            COUNT(po.order_id) AS orders_with_points,
+            ROUND(100.0 * COUNT(po.order_id) / COUNT(*), 1) AS pct_with_points
+        FROM order_months om
+        LEFT JOIN points_orders po ON po.order_id = om.order_id
+        GROUP BY om.order_month
+        ORDER BY om.order_month
+    """)
+    points_share_by_month
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    On a monthly basis around a quarter of the orders placed are paid for at least partially with points, indicating that there is a good amount of customer engagement with the points program.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ##Question 7
+
+    What products, on the menu or not, have not sold in the last 60 days?
+    """)
+    return
+
+
+@app.cell
+def _(as_of, ask):
+    unsold_60_days = ask(f"""
+        SELECT
+            p.product_id,
+            p.product_name,
+            p.category,
+            p.available_today
+        FROM products p
+        WHERE p.product_id NOT IN (
+            SELECT ol.product_id
+            FROM order_lines ol
+            JOIN orders o ON o.order_id = ol.order_id
+            WHERE o.order_datetime >= DATE '{as_of}' - INTERVAL 59 DAY
+              AND o.order_datetime < DATE '{as_of}' + INTERVAL 1 DAY
+        )
+        ORDER BY p.available_today, p.product_name
+    """)
+    unsold_60_days
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Two items both available on the menu today, Hot Chocolate and Iced Tea have not been ordered in the past 60 days.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## Reading It Back
 
     **The question:** Every order's payments checked against its total, and a list of the orders where they do not match.
