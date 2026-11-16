@@ -155,6 +155,52 @@ def _(ask):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    Coffee has both the highest revenue (5,997) and profit margin (3,119) with food coming in second for both paramaters.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ##Question 3
+
+    Who are highest value members, and how much have they spent in total?
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    member_spend = ask("""
+        WITH member_totals AS (
+            SELECT
+                m.member_id,
+                m.first_name,
+                COUNT(DISTINCT o.order_id) AS num_orders,
+                SUM(ol.quantity * ol.unit_price) AS total_spent
+            FROM members m
+            JOIN orders o ON o.member_id = m.member_id
+            JOIN order_lines ol ON ol.order_id = o.order_id
+            GROUP BY m.member_id, m.first_name
+        )
+        SELECT
+            member_id,
+            first_name,
+            num_orders,
+            ROUND(total_spent, 2) AS total_spent,
+            ROUND(total_spent / num_orders, 2) AS average_order
+        FROM member_totals
+        WHERE total_spent > (SELECT AVG(total_spent) FROM member_totals)
+        ORDER BY total_spent DESC
+    """)
+    member_spend
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## Reading It Back
 
     **The question:** Every order's payments checked against its total, and a list of the orders where they do not match.
