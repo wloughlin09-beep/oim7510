@@ -231,6 +231,44 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## Question 4
+
+    Do every order's payments add up to what was ordered?
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    payment_mismatches = ask("""
+        WITH line_totals AS (
+            SELECT order_id, SUM(quantity * unit_price) AS order_total
+            FROM order_lines
+            GROUP BY order_id
+        ),
+        payment_totals AS (
+            SELECT order_id, SUM(amount) AS paid_total
+            FROM payments
+            GROUP BY order_id
+        )
+        SELECT
+            o.order_id,
+            ROUND(lt.order_total, 2) AS order_total,
+            ROUND(COALESCE(pt.paid_total, 0), 2) AS paid_total,
+            ROUND(lt.order_total - COALESCE(pt.paid_total, 0), 2) AS difference
+        FROM orders o
+        JOIN line_totals lt ON lt.order_id = o.order_id
+        LEFT JOIN payment_totals pt ON pt.order_id = o.order_id
+        WHERE ROUND(lt.order_total, 2) != ROUND(COALESCE(pt.paid_total, 0), 2)
+        ORDER BY difference DESC
+    """)
+    payment_mismatches
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## Reading It Back
 
     **The question:** Every order's payments checked against its total, and a list of the orders where they do not match.
