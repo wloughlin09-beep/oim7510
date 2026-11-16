@@ -15,7 +15,7 @@
 
 import marimo
 
-__generated_with = "0.25.1"
+__generated_with = "0.24.2"
 app = marimo.App(width="medium", sql_output="polars")
 
 
@@ -443,7 +443,7 @@ def _(mo, os, pl):
             return pl.DataFrame(_cursor.fetchall(), schema=_columns, orient="row")
 
     ask_server("SELECT TOP 5 SalesOrderID, OrderDate, Freight FROM Sales.SalesOrderHeader ORDER BY SalesOrderID")
-    return (ask_server,)
+    return
 
 
 @app.cell(hide_code=True)
@@ -542,6 +542,24 @@ def _(mo):
     **In the project:** like scenario A's question 4 and scenario C's question 3.
 
     **Going further.** The products whose revenue is above the average of their own category.
+    """)
+    return
+
+
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        SELECT
+            p.ProductID AS product_id,
+            p.ProductName AS product_name,
+            COUNT(DISTINCT o.CustomerID) AS repeat_customer_count,
+            COUNT(DISTINCT o.OrderID) AS total_repeat_orders
+        FROM orders AS o
+        JOIN order_details AS ol ON o.OrderID = ol.OrderID
+        JOIN products AS p ON ol.ProductID = p.ProductID
+        GROUP BY p.ProductID, p.ProductName
+        HAVING COUNT(DISTINCT o.OrderID) >= 2
+        ORDER BY total_repeat_orders DESC
     """)
     return
 

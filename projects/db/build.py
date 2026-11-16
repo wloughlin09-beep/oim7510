@@ -33,91 +33,94 @@ def _(mo):
 
 @app.cell
 def _(mo):
-    _df = mo.sql(f"""DROP VIEW IF EXISTS weekly_top_sellers;
-    DROP TABLE IF EXISTS payments;
-    DROP TABLE IF EXISTS line_options;
-    DROP TABLE IF EXISTS order_lines;
-    DROP TABLE IF EXISTS orders;
-    DROP TABLE IF EXISTS options;
-    DROP TABLE IF EXISTS products;
-    DROP TABLE IF EXISTS members;
+    _df = mo.sql(
+        f"""
+        DROP VIEW IF EXISTS weekly_top_sellers;
+        DROP TABLE IF EXISTS payments;
+        DROP TABLE IF EXISTS line_options;
+        DROP TABLE IF EXISTS order_lines;
+        DROP TABLE IF EXISTS orders;
+        DROP TABLE IF EXISTS options;
+        DROP TABLE IF EXISTS products;
+        DROP TABLE IF EXISTS members;
 
-    CREATE TABLE members (
-        member_id       VARCHAR PRIMARY KEY,
-        first_name      VARCHAR NOT NULL,
-        mobile_number   VARCHAR NOT NULL,
-        email           VARCHAR,
-        join_date       DATE NOT NULL,
-        points_balance  INTEGER NOT NULL DEFAULT 0
-    );
+        CREATE TABLE members (
+            member_id       VARCHAR PRIMARY KEY,
+            first_name      VARCHAR NOT NULL,
+            mobile_number   VARCHAR NOT NULL,
+            email           VARCHAR,
+            join_date       DATE NOT NULL,
+            points_balance  INTEGER NOT NULL DEFAULT 0
+        );
 
-    CREATE TABLE products (
-        product_id       VARCHAR PRIMARY KEY,
-        product_name     VARCHAR NOT NULL,
-        category         VARCHAR NOT NULL CHECK (category IN ('coffee', 'tea', 'food', 'other')),
-        price            DECIMAL(10,2) NOT NULL,
-        cost             DECIMAL(10,2) NOT NULL,
-        available_today  BOOLEAN NOT NULL DEFAULT TRUE
-    );
+        CREATE TABLE products (
+            product_id       VARCHAR PRIMARY KEY,
+            product_name     VARCHAR NOT NULL,
+            category         VARCHAR NOT NULL CHECK (category IN ('coffee', 'tea', 'food', 'other')),
+            price            DECIMAL(10,2) NOT NULL,
+            cost             DECIMAL(10,2) NOT NULL,
+            available_today  BOOLEAN NOT NULL DEFAULT TRUE
+        );
 
-    CREATE TABLE options (
-        option_id    VARCHAR PRIMARY KEY,
-        option_name  VARCHAR NOT NULL,
-        price        DECIMAL(10,2) NOT NULL CHECK (price >= 0),
-        cost         DECIMAL(10,2) NOT NULL
-    );
+        CREATE TABLE options (
+            option_id    VARCHAR PRIMARY KEY,
+            option_name  VARCHAR NOT NULL,
+            price        DECIMAL(10,2) NOT NULL CHECK (price >= 0),
+            cost         DECIMAL(10,2) NOT NULL
+        );
 
-    CREATE TABLE orders (
-        order_id        VARCHAR PRIMARY KEY,
-        order_datetime  TIMESTAMP NOT NULL,
-        member_id       VARCHAR REFERENCES members(member_id),
-        channel         VARCHAR NOT NULL CHECK (channel IN ('counter', 'app'))
-    );
+        CREATE TABLE orders (
+            order_id        VARCHAR PRIMARY KEY,
+            order_datetime  TIMESTAMP NOT NULL,
+            member_id       VARCHAR REFERENCES members(member_id),
+            channel         VARCHAR NOT NULL CHECK (channel IN ('counter', 'app'))
+        );
 
-    CREATE TABLE order_lines (
-        order_line_id  VARCHAR PRIMARY KEY,
-        order_id       VARCHAR NOT NULL REFERENCES orders(order_id),
-        product_id     VARCHAR NOT NULL REFERENCES products(product_id),
-        quantity       INTEGER NOT NULL CHECK (quantity > 0),
-        unit_price     DECIMAL(10,2) NOT NULL
-    );
+        CREATE TABLE order_lines (
+            order_line_id  VARCHAR PRIMARY KEY,
+            order_id       VARCHAR NOT NULL REFERENCES orders(order_id),
+            product_id     VARCHAR NOT NULL REFERENCES products(product_id),
+            quantity       INTEGER NOT NULL CHECK (quantity > 0),
+            unit_price     DECIMAL(10,2) NOT NULL
+        );
 
-    CREATE TABLE line_options (
-        order_line_id  VARCHAR NOT NULL REFERENCES order_lines(order_line_id),
-        option_id      VARCHAR NOT NULL REFERENCES options(option_id),
-        unit_price     DECIMAL(10,2) NOT NULL,
-        PRIMARY KEY (order_line_id, option_id)
-    );
+        CREATE TABLE line_options (
+            order_line_id  VARCHAR NOT NULL REFERENCES order_lines(order_line_id),
+            option_id      VARCHAR NOT NULL REFERENCES options(option_id),
+            unit_price     DECIMAL(10,2) NOT NULL,
+            PRIMARY KEY (order_line_id, option_id)
+        );
 
-    CREATE TABLE payments (
-        payment_id  VARCHAR PRIMARY KEY,
-        order_id    VARCHAR NOT NULL REFERENCES orders(order_id),
-        method      VARCHAR NOT NULL,
-        amount      DECIMAL(10,2) NOT NULL CHECK (amount > 0)
-    );
+        CREATE TABLE payments (
+            payment_id  VARCHAR PRIMARY KEY,
+            order_id    VARCHAR NOT NULL REFERENCES orders(order_id),
+            method      VARCHAR NOT NULL,
+            amount      DECIMAL(10,2) NOT NULL CHECK (amount > 0)
+        );
 
-    -- "What were our best-selling products this past week?" -- a question the
-    -- business would ask every week. CREATE VIEW saves this query under a
-    -- name; anybody can run SELECT * FROM weekly_top_sellers and always get
-    -- the answer for whatever rows are in the tables right now.
-    CREATE VIEW weekly_top_sellers AS
-    WITH _most_recent AS (
-        SELECT MAX(order_datetime) AS latest_order FROM orders
+        -- "What were our best-selling products this past week?" -- a question the
+        -- business would ask every week. CREATE VIEW saves this query under a
+        -- name; anybody can run SELECT * FROM weekly_top_sellers and always get
+        -- the answer for whatever rows are in the tables right now.
+        CREATE VIEW weekly_top_sellers AS
+        WITH _most_recent AS (
+            SELECT MAX(order_datetime) AS latest_order FROM orders
+        )
+        SELECT
+            p.product_id,
+            p.product_name,
+            p.category,
+            SUM(ol.quantity) AS units_sold,
+            ROUND(SUM(ol.quantity * ol.unit_price), 2) AS revenue
+        FROM order_lines ol
+        JOIN orders o ON o.order_id = ol.order_id
+        JOIN products p ON p.product_id = ol.product_id
+        CROSS JOIN _most_recent
+        WHERE o.order_datetime > _most_recent.latest_order - INTERVAL 7 DAY
+        GROUP BY p.product_id, p.product_name, p.category
+        ORDER BY units_sold DESC;
+        """
     )
-    SELECT
-        p.product_id,
-        p.product_name,
-        p.category,
-        SUM(ol.quantity) AS units_sold,
-        ROUND(SUM(ol.quantity * ol.unit_price), 2) AS revenue
-    FROM order_lines ol
-    JOIN orders o ON o.order_id = ol.order_id
-    JOIN products p ON p.product_id = ol.product_id
-    CROSS JOIN _most_recent
-    WHERE o.order_datetime > _most_recent.latest_order - INTERVAL 7 DAY
-    GROUP BY p.product_id, p.product_name, p.category
-    ORDER BY units_sold DESC;
-    """)
     return
 
 
@@ -413,7 +416,6 @@ def _(mo):
 
 app._unparsable_cell(
     """
-
     try:
         with duckdb.connect(database) as _con:
             _con.execute(\"\"\"
@@ -428,8 +430,36 @@ app._unparsable_cell(
 
 
 @app.cell
+def _(database, duckdb):
+    try:
+        with duckdb.connect(database) as _con:
+            _con.execute("""
+                INSERT INTO order_lines (order_line_id, order_id, product_id, quantity, unit_price)
+                VALUES ('OL999999', 'OR00001', 'PR001', 0, 3.50)
+            """)
+    except Exception as e:
+        print("The database refused this row:")
+        print(e)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ##Answers You Already Knew.
+
+    N/a no queries run yet.
+    """)
+    return
+
+
+@app.cell
 def _(mo, weekly_top_sellers):
-    _df = mo.sql(f"""SELECT * FROM weekly_top_sellers""")
+    _df = mo.sql(
+        f"""
+        SELECT * FROM weekly_top_sellers
+        """
+    )
     return
 
 
