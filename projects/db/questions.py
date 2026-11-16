@@ -38,5 +38,15 @@ def _(pl):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## Reading It Back
+
+    **The question:** Every order's payments checked against its total, and a list of the orders where they do not match.
+    """)
+    return
+
+
 if __name__ == "__main__":
     app.run()
