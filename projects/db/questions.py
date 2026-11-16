@@ -10,7 +10,7 @@ def _():
     import duckdb
     import polars as pl
 
-    return duckdb, mo, pl
+    return duckdb, mo
 
 
 @app.cell
@@ -32,10 +32,10 @@ def _(ask):
 
 
 @app.cell
-def _(pl):
-    as_of = pl.date(2026, 9, 30)
+def _():
+    as_of = "2026-09-30"
     as_of
-    return
+    return (as_of,)
 
 
 @app.cell(hide_code=True)
@@ -66,6 +66,89 @@ def _(ask):
         WHERE option_id NOT IN (SELECT option_id FROM line_options)
     """)
     unordered_products, unused_options
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ##Question 1
+
+    What were the three best-selling products last month, by units.
+    """)
+    return
+
+
+@app.cell
+def _(as_of, ask):
+    best_sellers = ask(f"""
+        SELECT
+            p.product_id,
+            p.product_name,
+            SUM(ol.quantity) AS units_sold
+        FROM order_lines ol
+        JOIN orders o ON o.order_id = ol.order_id
+        JOIN products p ON p.product_id = ol.product_id
+        WHERE o.order_datetime >= DATE_TRUNC('month', DATE '{as_of}') - INTERVAL 1 MONTH
+          AND o.order_datetime < DATE_TRUNC('month', DATE '{as_of}')
+        GROUP BY p.product_id, p.product_name
+        ORDER BY units_sold DESC
+        LIMIT 3
+    """)
+    best_sellers
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The best selling products in August 2026 were the Americano which sold 36 units, the Mocha selling 32 untis and Drip Coffee which sold 31 units.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ##Question 2
+
+    Which menu categories are bringing in the highest revenue and profit margin once add-on options are included?
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    category_margin = ask("""
+        WITH combined AS (
+            SELECT
+                p.category AS category,
+                ol.quantity * ol.unit_price AS revenue,
+                ol.quantity * p.cost AS cost
+            FROM order_lines ol
+            JOIN products p ON p.product_id = ol.product_id
+
+            UNION ALL
+
+            SELECT
+                p.category AS category,
+                lo.unit_price AS revenue,
+                opt.cost AS cost
+            FROM line_options lo
+            JOIN options opt ON opt.option_id = lo.option_id
+            JOIN order_lines ol ON ol.order_line_id = lo.order_line_id
+            JOIN products p ON p.product_id = ol.product_id
+        )
+        SELECT
+            category,
+            ROUND(SUM(revenue), 2) AS revenue,
+            ROUND(SUM(cost), 2) AS cost,
+            ROUND(SUM(revenue) - SUM(cost), 2) AS margin
+        FROM combined
+        GROUP BY category
+        ORDER BY revenue DESC
+    """)
+    category_margin
     return
 
 
