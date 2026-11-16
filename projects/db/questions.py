@@ -457,6 +457,65 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ##Question 8
+
+    For the top-selling add-on options by revenue, which product are they most often added to?
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    top_option_pairings = ask("""
+        WITH option_revenue AS (
+            SELECT o.option_id, o.option_name, SUM(lo.unit_price) AS revenue
+            FROM options o
+            JOIN line_options lo ON lo.option_id = o.option_id
+            GROUP BY o.option_id, o.option_name
+        ),
+        pair_counts AS (
+            SELECT lo.option_id, ol.product_id, COUNT(*) AS times_used
+            FROM line_options lo
+            JOIN order_lines ol ON ol.order_line_id = lo.order_line_id
+            GROUP BY lo.option_id, ol.product_id
+        ),
+        top_product_per_option AS (
+            SELECT pc.option_id, pc.product_id, pc.times_used
+            FROM pair_counts pc
+            WHERE pc.times_used = (
+                SELECT MAX(pc2.times_used)
+                FROM pair_counts pc2
+                WHERE pc2.option_id = pc.option_id
+            )
+        )
+        SELECT
+            orv.option_id,
+            orv.option_name,
+            ROUND(orv.revenue, 2) AS revenue,
+            p.product_id,
+            p.product_name,
+            tp.times_used
+        FROM option_revenue orv
+        JOIN top_product_per_option tp ON tp.option_id = orv.option_id
+        JOIN products p ON p.product_id = tp.product_id
+        ORDER BY orv.revenue DESC
+        LIMIT 3
+    """)
+    top_option_pairings
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The top options by revenue are Extra Shot, Oat Mil and Almond Milk. However the items they are paired with largly do not make sense, this is likely an artifcact from the generation of the data by the AI. I should have specified that the add on options were for coffee orders only to make it more realistic.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## Reading It Back
 
     **The question:** Every order's payments checked against its total, and a list of the orders where they do not match.
