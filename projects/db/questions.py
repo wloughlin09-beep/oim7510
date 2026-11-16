@@ -286,6 +286,56 @@ def _(payment_mismatches):
     return
 
 
+@app.cell
+def _(ask):
+    sign_check = ask("""
+        WITH line_totals AS (
+            SELECT order_id, SUM(quantity * unit_price) AS lines_total
+            FROM order_lines
+            GROUP BY order_id
+        ),
+        option_totals AS (
+            SELECT ol.order_id, SUM(lo.unit_price) AS options_total
+            FROM order_lines ol
+            JOIN line_options lo ON lo.order_line_id = ol.order_line_id
+            GROUP BY ol.order_id
+        ),
+        order_totals AS (
+            SELECT
+                lt.order_id,
+                lt.lines_total + COALESCE(ot.options_total, 0) AS order_total
+            FROM line_totals lt
+            LEFT JOIN option_totals ot ON ot.order_id = lt.order_id
+        ),
+        payment_totals AS (
+            SELECT order_id, SUM(amount) AS paid_total
+            FROM payments
+            GROUP BY order_id
+        )
+        SELECT
+            CASE
+                WHEN ROUND(ot.order_total - COALESCE(pt.paid_total, 0), 2) > 0 THEN 'paid less than ordered'
+                WHEN ROUND(ot.order_total - COALESCE(pt.paid_total, 0), 2) < 0 THEN 'paid more than ordered'
+                ELSE 'matched exactly'
+            END AS result,
+            COUNT(*) AS num_orders
+        FROM orders o
+        JOIN order_totals ot ON ot.order_id = o.order_id
+        LEFT JOIN payment_totals pt ON pt.order_id = o.order_id
+        GROUP BY result
+    """)
+    sign_check
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    No the order's payments do not add up to what was ordered. Interestingly with further queries it shows that any mismatch is due to the payment being more than the total owed and nothing below what was owed. This suggests that the AI when making the data added in voluntary tips despite not being explicitly instructed to include tips in the dataset generation. I'm going to keep the data generation as is since it adds a sense or realism to the data and creates an interesting challenge for data validation that I did not anticipate.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
