@@ -242,9 +242,22 @@ def _(mo):
 def _(ask):
     payment_mismatches = ask("""
         WITH line_totals AS (
-            SELECT order_id, SUM(quantity * unit_price) AS order_total
+            SELECT order_id, SUM(quantity * unit_price) AS lines_total
             FROM order_lines
             GROUP BY order_id
+        ),
+        option_totals AS (
+            SELECT ol.order_id, SUM(lo.unit_price) AS options_total
+            FROM order_lines ol
+            JOIN line_options lo ON lo.order_line_id = ol.order_line_id
+            GROUP BY ol.order_id
+        ),
+        order_totals AS (
+            SELECT
+                lt.order_id,
+                lt.lines_total + COALESCE(ot.options_total, 0) AS order_total
+            FROM line_totals lt
+            LEFT JOIN option_totals ot ON ot.order_id = lt.order_id
         ),
         payment_totals AS (
             SELECT order_id, SUM(amount) AS paid_total
@@ -253,16 +266,23 @@ def _(ask):
         )
         SELECT
             o.order_id,
-            ROUND(lt.order_total, 2) AS order_total,
+            ROUND(ot.order_total, 2) AS order_total,
             ROUND(COALESCE(pt.paid_total, 0), 2) AS paid_total,
-            ROUND(lt.order_total - COALESCE(pt.paid_total, 0), 2) AS difference
+            ROUND(ot.order_total - COALESCE(pt.paid_total, 0), 2) AS difference
         FROM orders o
-        JOIN line_totals lt ON lt.order_id = o.order_id
+        JOIN order_totals ot ON ot.order_id = o.order_id
         LEFT JOIN payment_totals pt ON pt.order_id = o.order_id
-        WHERE ROUND(lt.order_total, 2) != ROUND(COALESCE(pt.paid_total, 0), 2)
+        WHERE ROUND(ot.order_total, 2) != ROUND(COALESCE(pt.paid_total, 0), 2)
         ORDER BY difference DESC
     """)
     payment_mismatches
+    payment_mismatches
+    return (payment_mismatches,)
+
+
+@app.cell
+def _(payment_mismatches):
+    payment_mismatches["difference"].value_counts()
     return
 
 
