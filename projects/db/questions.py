@@ -149,7 +149,7 @@ def _(ask):
         ORDER BY revenue DESC
     """)
     category_margin
-    return
+    return (category_margin,)
 
 
 @app.cell(hide_code=True)
@@ -403,7 +403,7 @@ def _(ask):
         ORDER BY om.order_month
     """)
     points_share_by_month
-    return
+    return (points_share_by_month,)
 
 
 @app.cell(hide_code=True)
@@ -516,11 +516,110 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ##How I Know These Numbers Are Right
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ###Check 1, monthly order counts should equal the total orders
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    total_orders_check = ask("SELECT COUNT(*) AS total_orders_overall FROM orders")
+    total_orders_check
+    return
+
+
+@app.cell
+def _(points_share_by_month):
+    monthly_sum_check = points_share_by_month["total_orders"].sum()
+    monthly_sum_check
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ###Check 2 category totals should add to the revenue total overall
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    grand_revenue_check = ask("""
+        SELECT ROUND(
+            (SELECT SUM(quantity * unit_price) FROM order_lines)
+            + (SELECT SUM(unit_price) FROM line_options)
+        , 2) AS grand_total_revenue
+    """)
+    grand_revenue_check
+    return
+
+
+@app.cell
+def _(category_margin):
+    category_sum_check = category_margin["revenue"].sum()
+    category_sum_check
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ##Working With the Agent
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    As pointed out in Question 4 there was a serious mismatch between the AI's initial output and what was expected from the data.
+
+    The first piece of code written by the AI  summed the order_lines as the orders total and compared that to the total of payments. It ran clean and gnerated a result but that result was almost 3/4th of the orders flagging a difference between the order total and the payment total.
+
+    I noticed that the AI did not inititally include line_options in the count which i corrected which brought the total down to just under 600 which was still too high. I then worked with my AI agent to come up with a few tests to see what what happening with the data. It generated a cell that split up the payments into 3 categories, paid more, less, or exact and only more or exact returned. This indicated to me that the initital data that the AI created included tip amounts dispite the fact that was not an explicit instruction.
+
+    I decided to keep the data generation as is since it is an interesting quirk of the data, if I had more time I would perhaps go back and instruct the AI to designate a Tips bucket for any overpayments which might have intesting correlation to what member tips the most.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## Reading It Back
 
     **The question:** Every order's payments checked against its total, and a list of the orders where they do not match.
 
     **My prediction I think Joining the tables orders order_lines and payments before they are grouped will produce around 3,250 rows. Because if we look at the total rows between order_lines (2495) and the rows in payments (1262) I would expect each order line to match with each payment and then be grouped out by order number. So with 1000 orders to estimate I reduce the numbers by the order estimate (1000) (2.5x1.3) = 3.25 so around 3200 rows total.
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    reading_it_back_count = ask("""
+        SELECT COUNT(*) AS joined_row_count
+        FROM orders o
+        JOIN order_lines ol ON ol.order_id = o.order_id
+        JOIN payments p ON p.order_id = o.order_id
+    """)
+    reading_it_back_count
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    running the bare joins gives 3,208 rows which was pretty close to the expected row count.
     """)
     return
 
