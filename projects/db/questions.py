@@ -173,16 +173,38 @@ def _(mo):
 @app.cell
 def _(ask):
     member_spend = ask("""
-        WITH member_totals AS (
+        WITH member_lines AS (
             SELECT
                 m.member_id,
                 m.first_name,
-                COUNT(DISTINCT o.order_id) AS num_orders,
-                SUM(ol.quantity * ol.unit_price) AS total_spent
+                o.order_id,
+                ol.quantity * ol.unit_price AS line_amount
             FROM members m
             JOIN orders o ON o.member_id = m.member_id
             JOIN order_lines ol ON ol.order_id = o.order_id
-            GROUP BY m.member_id, m.first_name
+        ),
+        member_options AS (
+            SELECT
+                m.member_id,
+                lo.unit_price AS line_amount
+            FROM members m
+            JOIN orders o ON o.member_id = m.member_id
+            JOIN order_lines ol ON ol.order_id = o.order_id
+            JOIN line_options lo ON lo.order_line_id = ol.order_line_id
+        ),
+        combined AS (
+            SELECT member_id, first_name, order_id, line_amount FROM member_lines
+            UNION ALL
+            SELECT member_id, NULL AS first_name, NULL AS order_id, line_amount FROM member_options
+        ),
+        member_totals AS (
+            SELECT
+                member_id,
+                MAX(first_name) AS first_name,
+                COUNT(DISTINCT order_id) AS num_orders,
+                SUM(line_amount) AS total_spent
+            FROM combined
+            GROUP BY member_id
         )
         SELECT
             member_id,
@@ -195,6 +217,14 @@ def _(ask):
         ORDER BY total_spent DESC
     """)
     member_spend
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Chloe was the member who spent the most, placing 20 orders with a total of 265.31 spent. Overall 27 members have spent above the average member's total and are considered our most valuable members.
+    """)
     return
 
 
