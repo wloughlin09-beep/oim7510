@@ -41,6 +41,37 @@ def _(pl):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## Checking Part A
+
+    - Products priced below cost: 2 rows (PR003 Cappuccino, PR016 Avocado Toast) — matches.
+    - Payments with method "voucher": 2 rows (PM000011, PM000501) — matches.
+    - The database refuses an `order_lines` row with `quantity = 0`, shown in `build.py`'s "A Row It Refuses" — matches the schema's CHECK constraint.
+    - Products never ordered: 2 — matches.
+    - Options never used: 1 — matches.
+    - -No mistake found in Part A. Nothing changed in `build.py` or the data.
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    unordered_products = ask("""
+        SELECT COUNT(*) AS products_never_ordered
+        FROM products
+        WHERE product_id NOT IN (SELECT product_id FROM order_lines)
+    """)
+    unused_options = ask("""
+        SELECT COUNT(*) AS options_never_used
+        FROM options
+        WHERE option_id NOT IN (SELECT option_id FROM line_options)
+    """)
+    unordered_products, unused_options
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## Reading It Back
 
     **The question:** Every order's payments checked against its total, and a list of the orders where they do not match.
