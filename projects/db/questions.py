@@ -634,6 +634,21 @@ def _(mo):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    I wanted to create a dropdown menu where key information such as the top selling items, revenue by category, payment methods etc. With more time and a lot more knowledge on formatting one could create a larger dashboard with the information the buisness would find most valuable. I've tried the three charts mentioned above but with the dummy AI generated data, the differences between months is minimal. For a more realistic picture I would want to use real transaction data preferably from an API.
+    """)
+    return
+
+
+@app.cell
+def _():
+    import altair as alt
+
+    return (alt,)
+
+
 @app.cell
 def _(ask):
     available_months = ask("""
@@ -655,20 +670,112 @@ def _(available_months, mo):
 
 @app.cell
 def _(ask, month_picker):
-    selected_month_sellers = ask(f"""
+    category_revenue_by_month = ask(f"""
+        WITH combined AS (
+            SELECT
+                p.category AS category,
+                ol.quantity * ol.unit_price AS revenue
+            FROM order_lines ol
+            JOIN orders o ON o.order_id = ol.order_id
+            JOIN products p ON p.product_id = ol.product_id
+            WHERE DATE_TRUNC('month', o.order_datetime) = DATE '{month_picker.value}'
+
+            UNION ALL
+
+            SELECT
+                p.category AS category,
+                lo.unit_price AS revenue
+            FROM line_options lo
+            JOIN order_lines ol ON ol.order_line_id = lo.order_line_id
+            JOIN orders o ON o.order_id = ol.order_id
+            JOIN products p ON p.product_id = ol.product_id
+            WHERE DATE_TRUNC('month', o.order_datetime) = DATE '{month_picker.value}'
+        )
+        SELECT category, CAST(ROUND(SUM(revenue), 2) AS DOUBLE) AS revenue
+        FROM combined
+        GROUP BY category
+        ORDER BY revenue DESC
+    """)
+    category_revenue_by_month
+    return (category_revenue_by_month,)
+
+
+@app.cell
+def _(alt, category_revenue_by_month, month_picker):
+    category_chart = alt.Chart(category_revenue_by_month).mark_bar().encode(
+        x=alt.X("category", title="Menu category", sort="-y"),
+        y=alt.Y("revenue", title="Revenue ($)"),
+        tooltip=["category", "revenue"]
+    ).properties(
+        title=f"Revenue by category — {month_picker.value}",
+        width=400,
+        height=300
+    )
+    category_chart
+    return
+
+
+@app.cell
+def _(ask, month_picker):
+    product_units_by_month = ask(f"""
         SELECT
-            p.product_id,
             p.product_name,
-            SUM(ol.quantity) AS units_sold
+            CAST(SUM(ol.quantity) AS DOUBLE) AS units_sold
         FROM order_lines ol
         JOIN orders o ON o.order_id = ol.order_id
         JOIN products p ON p.product_id = ol.product_id
         WHERE DATE_TRUNC('month', o.order_datetime) = DATE '{month_picker.value}'
-        GROUP BY p.product_id, p.product_name
+        GROUP BY p.product_name
         ORDER BY units_sold DESC
-        LIMIT 3
+        LIMIT 10
     """)
-    selected_month_sellers
+    product_units_by_month
+    return (product_units_by_month,)
+
+
+@app.cell
+def _(alt, month_picker, product_units_by_month):
+    product_chart = alt.Chart(product_units_by_month).mark_bar().encode(
+        x=alt.X("units_sold", title="Units sold"),
+        y=alt.Y("product_name", title="Product", sort="-x"),
+        tooltip=["product_name", "units_sold"]
+    ).properties(
+        title=f"Top 10 products by units sold — {month_picker.value}",
+        width=400,
+        height=300
+    )
+    product_chart
+    return
+
+
+@app.cell
+def _(ask, month_picker):
+    payment_methods_by_month = ask(f"""
+        SELECT
+            p.method,
+            CAST(COUNT(*) AS DOUBLE) AS num_payments
+        FROM payments p
+        JOIN orders o ON o.order_id = p.order_id
+        WHERE DATE_TRUNC('month', o.order_datetime) = DATE '{month_picker.value}'
+        GROUP BY p.method
+        ORDER BY num_payments DESC
+    """)
+    payment_methods_by_month
+    return (payment_methods_by_month,)
+
+
+@app.cell
+def _(alt, month_picker, payment_methods_by_month):
+    payment_method_chart = alt.Chart(payment_methods_by_month).mark_bar().encode(
+        x=alt.X("method", title="Payment method", sort="-y"),
+        y=alt.Y("num_payments", title="Number of payments"),
+        tooltip=["method", "num_payments"]
+    ).properties(
+        title=f"Payments by method — {month_picker.value}",
+        width=400,
+        height=300
+    )
+    payment_method_chart
     return
 
 
