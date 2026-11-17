@@ -672,5 +672,15 @@ def _(ask, month_picker):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ##Time Spent
+
+    This is hard to tell but I would say a minimum of 7 hours outside of class.
+    """)
+    return
+
+
 if __name__ == "__main__":
     app.run()
