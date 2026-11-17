@@ -626,5 +626,51 @@ def _(mo):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ##Going Further
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    available_months = ask("""
+        SELECT DISTINCT DATE_TRUNC('month', order_datetime) AS month
+        FROM orders
+        ORDER BY month
+    """)
+    available_months
+    return (available_months,)
+
+
+@app.cell
+def _(available_months, mo):
+    month_labels = {m.strftime("%m/%d/%Y"): str(m.date()) for m in available_months["month"]}
+    month_picker = mo.ui.dropdown(options=month_labels, value=list(month_labels.keys())[-1], label="Pick a month")
+    month_picker
+    return (month_picker,)
+
+
+@app.cell
+def _(ask, month_picker):
+    selected_month_sellers = ask(f"""
+        SELECT
+            p.product_id,
+            p.product_name,
+            SUM(ol.quantity) AS units_sold
+        FROM order_lines ol
+        JOIN orders o ON o.order_id = ol.order_id
+        JOIN products p ON p.product_id = ol.product_id
+        WHERE DATE_TRUNC('month', o.order_datetime) = DATE '{month_picker.value}'
+        GROUP BY p.product_id, p.product_name
+        ORDER BY units_sold DESC
+        LIMIT 3
+    """)
+    selected_month_sellers
+    return
+
+
 if __name__ == "__main__":
     app.run()
