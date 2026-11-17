@@ -619,7 +619,9 @@ def _(ask):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    running the bare joins gives 3,208 rows which was pretty close to the expected row count.
+    running the bare joins gives 3,208 rows which was pretty close to the expected row count. The divergence between estimate and real numbers is to be excected as I was using averages, and the real data wold not have the exact average on each order.
+
+    One row of this result is a pairing of a single order line with a single payment that is associated with the same order id. So if an order had 3 order lines and 2 forms of payment we would see 6 rows for that single order in the joined result (3 order lines × 2 payments).
     """)
     return
 
