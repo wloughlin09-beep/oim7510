@@ -102,7 +102,7 @@ def _(as_of, ask):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    The best selling products in August 2026 were the Americano which sold 36 units, the Mocha selling 32 untis and Drip Coffee which sold 31 units.
+    The best selling products in August 2026 were the Americano which sold 36 units, the Mocha selling 32 units and Drip Coffee which sold 31 units.
     """)
     return
 
@@ -155,7 +155,7 @@ def _(ask):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Coffee has both the highest revenue (5,997) and profit margin (3,119) with food coming in second for both paramaters.
+    Coffee has both the highest revenue (5,997) and profit margin (3,119) with food coming in second for both parameters.
     """)
     return
 
@@ -341,7 +341,7 @@ def _(mo):
     mo.md(r"""
     ##Question 5
 
-    Do we have any members who have never palced an order?
+    Do we have any members who have never placed an order?
     """)
     return
 
@@ -508,7 +508,7 @@ def _(ask):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    The top options by revenue are Extra Shot, Oat Mil and Almond Milk. However the items they are paired with largly do not make sense, this is likely an artifcact from the generation of the data by the AI. I should have specified that the add on options were for coffee orders only to make it more realistic.
+    The top options by revenue are Extra Shot, Oat Milk and Almond Milk. However the items they are paired with largely do not make sense, this is likely an artifact from the generation of the data by the AI. I should have specified that the add on options were for coffee orders only to make it more realistic.
     """)
     return
 
@@ -583,11 +583,11 @@ def _(mo):
     mo.md(r"""
     As pointed out in Question 4 there was a serious mismatch between the AI's initial output and what was expected from the data.
 
-    The first piece of code written by the AI  summed the order_lines as the orders total and compared that to the total of payments. It ran clean and gnerated a result but that result was almost 3/4th of the orders flagging a difference between the order total and the payment total.
+    The first piece of code written by the AI  summed the order_lines as the orders total and compared that to the total of payments. It ran clean and generated a result but that result was almost 3/4th of the orders flagging a difference between the order total and the payment total.
 
-    I noticed that the AI did not inititally include line_options in the count which i corrected which brought the total down to just under 600 which was still too high. I then worked with my AI agent to come up with a few tests to see what what happening with the data. It generated a cell that split up the payments into 3 categories, paid more, less, or exact and only more or exact returned. This indicated to me that the initital data that the AI created included tip amounts dispite the fact that was not an explicit instruction.
+    I noticed that the AI did not initially include line_options in the count which i corrected which brought the total down to just under 600 which was still too high. I then worked with my AI agent to come up with a few tests to see what what happening with the data. It generated a cell that split up the payments into 3 categories, paid more, less, or exact and only more or exact returned. This indicated to me that the initial data that the AI created included tip amounts despite the fact that was not an explicit instruction.
 
-    I decided to keep the data generation as is since it is an interesting quirk of the data, if I had more time I would perhaps go back and instruct the AI to designate a Tips bucket for any overpayments which might have intesting correlation to what member tips the most.
+    I decided to keep the data generation as is since it is an interesting quirk of the data, if I had more time I would perhaps go back and instruct the AI to designate a Tips bucket for any overpayments which might have interesting correlation to what member tips the most.
     """)
     return
 
@@ -619,7 +619,7 @@ def _(ask):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    running the bare joins gives 3,208 rows which was pretty close to the expected row count. The divergence between estimate and real numbers is to be excected as I was using averages, and the real data wold not have the exact average on each order.
+    running the bare joins gives 3,208 rows which was pretty close to the expected row count. The divergence between estimate and real numbers is to be expected as I was using averages, and the real data would not have the exact average on each order.
 
     One row of this result is a pairing of a single order line with a single payment that is associated with the same order id. So if an order had 3 order lines and 2 forms of payment we would see 6 rows for that single order in the joined result (3 order lines × 2 payments).
     """)
