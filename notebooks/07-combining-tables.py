@@ -474,6 +474,51 @@ def _(mo):
     return
 
 
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        SELECT
+            c.CategoryName,
+            ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS revenue
+        FROM orders AS o
+        JOIN order_details AS od ON od.OrderID = o.OrderID
+        JOIN products AS p ON p.ProductID = od.ProductID
+        JOIN categories AS c ON c.CategoryID = p.CategoryID
+        WHERE o.ShipCountry = 'USA'
+        GROUP BY c.CategoryName
+        ORDER BY revenue DESC
+    """)
+    return
+
+
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS usa_revenue
+        FROM orders AS o
+        JOIN order_details AS od ON od.OrderID = o.OrderID
+        WHERE o.ShipCountry = 'USA'
+    """)
+    return
+
+
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        SELECT
+            c.CategoryName,
+            EXTRACT(YEAR FROM o.OrderDate) AS order_year,
+            ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS revenue
+        FROM orders AS o
+        JOIN order_details AS od ON od.OrderID = o.OrderID
+        JOIN products AS p ON p.ProductID = od.ProductID
+        JOIN categories AS c ON c.CategoryID = p.CategoryID
+        GROUP BY c.CategoryName, order_year
+        ORDER BY c.CategoryName, order_year
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
