@@ -519,6 +519,41 @@ def _(ask, northwind_database):
     return
 
 
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        WITH category_revenue AS (
+            SELECT
+                c.CategoryName,
+                EXTRACT(YEAR FROM o.OrderDate) AS order_year,
+                ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS revenue
+            FROM orders AS o
+            JOIN order_details AS od ON od.OrderID = o.OrderID
+            JOIN products AS p ON p.ProductID = od.ProductID
+            JOIN categories AS c ON c.CategoryID = p.CategoryID
+            GROUP BY c.CategoryName, order_year
+        ),
+        bounds AS (
+            SELECT MIN(order_year) AS first_year, MAX(order_year) AS last_year
+            FROM category_revenue
+        )
+        SELECT
+            first.CategoryName,
+            first.order_year AS first_year,
+            first.revenue AS first_year_revenue,
+            last.order_year AS last_year,
+            last.revenue AS last_year_revenue,
+            ROUND(last.revenue - first.revenue, 2) AS growth
+        FROM category_revenue AS first
+        JOIN category_revenue AS last ON last.CategoryName = first.CategoryName
+        CROSS JOIN bounds
+        WHERE first.order_year = bounds.first_year
+          AND last.order_year = bounds.last_year
+        ORDER BY growth DESC
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -564,7 +599,7 @@ def _(mo, os, pl):
             return pl.DataFrame(_cursor.fetchall(), schema=_columns, orient="row")
 
     ask_server("SELECT TOP 5 SalesOrderID, OrderDate, Freight FROM Sales.SalesOrderHeader ORDER BY SalesOrderID")
-    return
+    return (ask_server,)
 
 
 @app.cell(hide_code=True)
@@ -587,6 +622,89 @@ def _(mo):
     3. Find the customers in `Sales.Customer` who never placed an order, and the products in `Production.Product` that never sold. *Check yourself: 701 customers and 238 products.*
 
     **Going further.** Answer one question of your own about AdventureWorks that needs three tables, and check it against a total you can get from one of them.
+    """)
+    return
+
+
+@app.cell
+def _(ask_server):
+    ask_server("""
+        SELECT
+            (SELECT COUNT(*) FROM Sales.SalesOrderHeader) AS header_rows,
+            (SELECT COUNT(*) FROM Sales.SalesOrderDetail) AS detail_rows,
+            (SELECT COUNT(*)
+             FROM Sales.SalesOrderHeader AS h
+             JOIN Sales.SalesOrderDetail AS d ON d.SalesOrderID = h.SalesOrderID) AS joined_rows
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Join has the same amount of rows as Sales.salesorderdetail orders have several lines so the many side of the join determines the total row count.
+    """)
+    return
+
+
+@app.cell
+def _(ask_server):
+    ask_server("""
+        SELECT
+            (SELECT SUM(Freight) FROM Sales.SalesOrderHeader) AS freight,
+            (SELECT SUM(h.Freight)
+             FROM Sales.SalesOrderHeader AS h
+             JOIN Sales.SalesOrderDetail AS d ON d.SalesOrderID = h.SalesOrderID) AS freight_after_the_join
+    """)
+    return
+
+
+@app.cell
+def _(ask_server):
+    ask_server("""
+        SELECT COUNT(*) AS customers_never_ordered
+        FROM Sales.Customer AS c
+        WHERE NOT EXISTS (
+            SELECT 1 FROM Sales.SalesOrderHeader AS h
+            WHERE h.CustomerID = c.CustomerID
+        )
+    """)
+    return
+
+
+@app.cell
+def _(ask_server):
+    ask_server("""
+        SELECT COUNT(*) AS products_never_sold
+        FROM Production.Product AS p
+        WHERE NOT EXISTS (
+            SELECT 1 FROM Sales.SalesOrderDetail AS d
+            WHERE d.ProductID = p.ProductID
+        )
+    """)
+    return
+
+
+@app.cell
+def _(ask_server):
+    ask_server("""
+        SELECT
+            t.Name AS territory_name,
+            SUM(d.OrderQty * d.UnitPrice * (1 - d.UnitPriceDiscount)) AS revenue
+        FROM Sales.SalesOrderHeader AS h
+        JOIN Sales.SalesOrderDetail AS d ON d.SalesOrderID = h.SalesOrderID
+        JOIN Sales.SalesTerritory AS t ON t.TerritoryID = h.TerritoryID
+        GROUP BY t.Name
+        ORDER BY revenue DESC
+    """)
+    return
+
+
+@app.cell
+def _(ask_server):
+    ask_server("""
+        SELECT SUM(d.OrderQty * d.UnitPrice * (1 - d.UnitPriceDiscount)) AS total_revenue
+        FROM Sales.SalesOrderDetail AS d
     """)
     return
 
