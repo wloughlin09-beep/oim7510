@@ -277,6 +277,55 @@ def _(mo):
     return
 
 
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        SELECT t.TerritoryID, t.TerritoryDescription
+        FROM territories AS t
+        LEFT JOIN employee_territories AS et
+            ON et.TerritoryID = t.TerritoryID
+        WHERE et.TerritoryID IS NULL
+        ORDER BY t.TerritoryDescription
+    """)
+    return
+
+
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        SELECT e.EmployeeID, e.LastName, COUNT(et.TerritoryID) AS num_territories
+        FROM employees AS e
+        LEFT JOIN employee_territories AS et
+            ON et.EmployeeID = e.EmployeeID
+        GROUP BY e.EmployeeID, e.LastName
+        ORDER BY num_territories DESC
+    """)
+    return
+
+
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        SELECT COUNT(*) AS total_rows FROM employee_territories
+    """)
+    return
+
+
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        SELECT t.TerritoryID, t.TerritoryDescription
+        FROM territories AS t
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM employee_territories AS et
+            WHERE et.TerritoryID = t.TerritoryID
+        )
+        ORDER BY t.TerritoryDescription
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -374,6 +423,33 @@ def _(mo):
     *Check yourself: the USA first, with 573,251.00, and the 21 countries add up to 4,047,470.50, the total in `orders`.*
 
     **Going further.** Build one row per order with its freight and its number of lines, by counting the lines first and joining the counts to `orders`.
+    """)
+    return
+
+
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        SELECT ShipCountry, SUM(Freight) AS total_freight
+        FROM orders
+        GROUP BY ShipCountry
+        ORDER BY total_freight DESC
+    """)
+    return
+
+
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        WITH line_counts AS (
+            SELECT OrderID, COUNT(*) AS num_lines
+            FROM order_details
+            GROUP BY OrderID
+        )
+        SELECT o.OrderID, o.Freight, lc.num_lines
+        FROM orders AS o
+        JOIN line_counts AS lc ON lc.OrderID = o.OrderID
+        ORDER BY o.OrderID
     """)
     return
 
@@ -561,6 +637,57 @@ def _(ask, northwind_database):
         HAVING COUNT(DISTINCT o.OrderID) >= 2
         ORDER BY total_repeat_orders DESC
     """)
+    return
+
+
+app._unparsable_cell(
+    r"""
+    SELECT 
+    s.company_name,
+    ROUND(SUM(p.unit_price * p.units_in_stock), 2) AS inventory_value
+    FROM suppliers AS s 
+    JOIN products AS p 
+    ON s.supplier_id = p.supplier_id
+    GROUP BY s.company_name
+    ORDER BY inventory_value DESC
+    """,
+    name="_"
+)
+
+
+@app.cell
+def _(ask, northwind_database):
+    ask(northwind_database, """
+        SELECT
+            s.CompanyName,
+            ROUND(SUM(p.UnitPrice * p.UnitsInStock), 2) AS inventory_value
+        FROM suppliers AS s
+        JOIN products AS p ON s.SupplierID = p.SupplierID
+        GROUP BY s.CompanyName
+        ORDER BY inventory_value DESC
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    _df = mo.sql(
+        f"""
+        SELECT
+            pto.productid,
+            pto.name,
+            SUM(sod.linetotal) AS revenue_past_year
+        FROM public.products_to_order AS pto
+        JOIN sales.salesorderdetail AS sod
+            ON sod.productid = pto.productid
+        JOIN sales.salesorderheader AS soh
+            ON soh.salesorderid = sod.salesorderid
+        WHERE soh.orderdate >= DATE '2023-11-21' - INTERVAL '1 year'
+          AND soh.orderdate <  DATE '2023-11-21'
+        GROUP BY pto.productid, pto.name
+        ORDER BY revenue_past_year DESC;
+        """
+    )
     return
 
 
