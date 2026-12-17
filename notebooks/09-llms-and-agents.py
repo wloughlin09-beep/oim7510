@@ -183,10 +183,21 @@ def _(mo):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    1. I excpec more real towns as the randomness would go down as the number increases. It is looking at more letters and has more data to pull from.
+    2. When the temperature is raised the names become more erratic and longer with less connection to real mass. town names.
+    3. burton sounds like a real down, a person would have to be familiar with the actual towns in the dataset to tell the difference between a generated name and a real one, or have a list of all the real towns on hand.
+    """)
+    return
+
+
 @app.cell
 def _(count_next_letters, random, town_names):
-    LETTERS_LOOKED_AT = 3
-    TEMPERATURE = 1.0
+    LETTERS_LOOKED_AT = 1
+    TEMPERATURE = 0.3
+
 
     _generator = random.Random(7)
     _counts = count_next_letters(town_names, LETTERS_LOOKED_AT)
@@ -301,6 +312,37 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    sample  1: eadsston
+    sample  2: share
+    sample  3: sewnbor
+    sample  4: bongham
+    sample  5: angham
+    sample  6: ninmer
+    sample  7: rolle
+    sample  8: neston
+    sample  9: hamar
+    sample 10: coumen
+    sample 11: bratham
+    sample 12: arin
+    sample 13: pammar
+    sample 14: wentham
+    sample 15: wanlind
+    sample 16: nallest
+    sample 17: oropon
+    sample 18: marngham
+    sample 19: wayngling
+    sample 20: lesthiad
+
+    A pattern it picked up on was the inclusion of "ham" in a ton of Mass. town names.
+
+    3. The names became more randown with some only being one letter and losing the 'ham' pattern pointed out before, that is to be expected with higher temperature and lower training.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     # 3. Building an AI Step
 
     `town-bills-app.py` asks for a price and a county. In the final project, an AI step lets a person type what they want in their own words. Here we build that step for the towns.
@@ -366,7 +408,7 @@ def _():
     def text_of(model_reply):
         return "".join(block.text for block in model_reply.content if block.type == "text")
 
-    SENTENCE = "Two children, a house around 800,000 dollars, close to Boston."
+    SENTENCE = "We want a nice house for about $600,000."
     return SENTENCE, text_of
 
 
@@ -414,6 +456,7 @@ def _(MODEL, client, county_names, json, text_of):
         '"price", the price of the house in dollars as a number, and '
         '"county", one of these Massachusetts counties: ' + ", ".join(county_names) + "."
     )
+
 
     def read_json(text):
         text = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
@@ -639,7 +682,7 @@ def _(mo):
 
 @app.cell
 def _(MODEL, PRIORITIES, client, text_of, towns_by_priority):
-    PRIORITY_SENTENCE = "We just want the smallest property tax bill we can find."
+    PRIORITY_SENTENCE = "We'd like to be close to the train for an easy commute."
 
     def choose_priority(sentence):
         model_reply = client.messages.create(
@@ -703,7 +746,7 @@ def _(MODEL, client, norfolk_facts, numbers_not_given, text_of):
             thinking={"type": "disabled"},
             system=(
                 "Explain these facts to a home buyer in two sentences. "
-                "Use only the numbers given, and compute no new ones."
+
             ),
             messages=[{"role": "user", "content": facts}],
         )
@@ -736,6 +779,18 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    1. changed sentense to SENTENCE = "A single person, budget around $450,000, wants to be near Amherst." The results were around what I excpected with the town and towns around it.
+    2. "We want a nice house for about $600,000."  Gives options for different markets and asks for clarifing information to narrow it down. The model should
+    3. Changing from Country to Town returns a town that shares a name with a county.
+    4. 4. PRIORITY_SENTENCE = "We'd like to be close to the train for an easy commute."  returned "cheapest homes" rather than commute. I would have the model say something simiar to "no valid priority match" and have it prompt the user to try another request.
+       5.  Removing "and compute no new ones" has numbers_not_given list a $6000 which was added by the model.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     # 4. Testing the AI Step
 
     One sentence that works tells you little. A test set is a list of sentences with the answer written next to each one before the model sees them. Run them all, and count how many come back right. When you change the instructions or the model, run the same list again and compare the count. Testing a model this way is called an **eval**.
@@ -758,6 +813,7 @@ def _():
         ("A family home in Quincy, 750 thousand.", 750_000, "Norfolk"),
         ("We are moving to Pittsfield and can spend $350,000.", 350_000, "Berkshire"),
         ("Wellesley, a house with a yard, about $1,200,000.", 1_200_000, "Norfolk"),
+        ("A place somewhere between Worcester and Springfield, about $500,000.", 500_000, "Worcester"),
     ]
     len(TEST_SENTENCES)
     return (TEST_SENTENCES,)
@@ -817,6 +873,15 @@ def _(mo):
     2. In a markdown cell, write the count, the cost of one request, and what that cost would be if 1,000 people used your product once a day for a month.
 
     **Going further.** Write a second version of `INSTRUCTIONS`, such as one that gives an example sentence and its JSON. Run the same 10 sentences with each version and compare the count and the cost.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    1. I added the sentence "A place somewhere between Worcester and Springfield, about $500,000." expecting the model to get confused between the two counties (Worcester County vs. Hampden County), since the two cities named are in different counties. But it picked Worcester even when I didn't expect it.
+    2. Count: 11 of 11 correct. Cost: the whole test used 1,031 input tokens and 185 output tokens, for at most $0.001063 — about $0.0000966 per request. If 1,000 people used the product once a day for a month (30,000 requests), that would cost at most about $2.90 for the month.
     """)
     return
 
